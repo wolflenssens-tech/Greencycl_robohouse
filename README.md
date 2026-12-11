@@ -1,8 +1,76 @@
-# Greencycl automation
+# Greencycl RoboHouse
 
-Object detection and grasp-target generation for a Universal Robots arm using an Intel RealSense depth camera and a trained YOLO model.
+Object detection and grasp-target generation for a Universal Robots UR5e arm using an Intel RealSense depth camera and a trained YOLO model.
 
 The system detects objects, estimates their position and orientation, converts camera measurements into robot coordinates, and sends one target at a time to the robot over XML-RPC.
+
+## Dataset
+
+The dataset is available here: **[Download the dataset (Google Drive)](https://drive.google.com/file/d/1EKVTEjk_muOJDRGL4QAg1TqJwDeMQpie/view?usp=sharing)**
+
+The trained model weights are already included in this repository as `best.pt`.
+
+## Quick start
+
+1. Install Python 3.12 and the dependencies:
+
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+2. Calibrate the camera to the robot (once per setup, see [XY calibration](#xy-calibration)). This produces `camera_to_robot.py`; the repository ships with the author's calibration, which only fits the original camera and robot arrangement.
+3. Start the detection pipeline from the repository root:
+
+   ```bash
+   python launch.py
+   ```
+
+4. Start the local program on the UR5e teach pendant (see [UR5e local-mode program](#ur5e-local-mode-program)).
+
+## Repository layout
+
+```text
+.
+├── launch.py                  Entry point: detection pipeline + robot server
+├── calculate.py               Detection, depth filtering, target selection, grasp estimation
+├── communication_UR.py        XML-RPC exchange with the robot
+├── camera_to_robot.py         Calibrated camera XY -> robot XY transformation
+├── best.pt                    Trained YOLO oriented bounding box model
+├── requirements.txt           Python dependencies
+├── ur5e_scripts/              Scripts for the UR5e pendant program
+│   ├── UR5e_target.script
+│   └── UR5e_send_bit.script
+└── calibration/               Calibration and inspection tools
+    ├── xy_calibration.py
+    ├── calibration.json
+    ├── wrist_3_calibration.py
+    ├── depth_viewer.py
+    ├── UR5e_random_target.script
+    └── UR5e_send_XY.script
+```
+
+| File | Description |
+| --- | --- |
+| `launch.py` | Starts the detection pipeline and robot communication server. |
+| `calculate.py` | Handles detection, depth filtering, target selection, stability checks, and grasp estimation. |
+| `communication_UR.py` | Exchanges targets, feedback, and completion signals with the robot over XML-RPC. |
+| `camera_to_robot.py` | Contains the calibrated transformation from camera XY to robot XY. |
+| `best.pt` | Trained YOLO oriented bounding box model. |
+| `ur5e_scripts/UR5e_target.script` | Requests a target, solves the joint configuration, executes `movej`, and reports the measured pose. |
+| `ur5e_scripts/UR5e_send_bit.script` | Sends the completion signal that requests the next camera capture. |
+| `calibration/UR5e_random_target.script` | Generates a reachable calibration position and moves the robot there. |
+| `calibration/UR5e_send_XY.script` | Sends the measured robot XY position and waits for the PC to finish capturing. |
+| `calibration/xy_calibration.py` | Calculates the XY transformation using AprilTags and robot position feedback. |
+| `calibration/calibration.json` | Stores calibration measurements, transformation coefficients, and fitting errors. |
+| `calibration/wrist_3_calibration.py` | Displays stable object angles for checking wrist alignment without a robot connection. |
+| `calibration/depth_viewer.py` | Displays depth measurements and estimated heights for inspection. |
+
+## Requirements
+
+- Intel RealSense depth camera.
+- Universal Robots arm (UR5e) and a corresponding robot-side program.
+- Python 3.12 with NumPy, OpenCV with `cv2.aruco` support (`opencv-contrib-python`), `pyrealsense2`, and Ultralytics (see `requirements.txt`).
+- AprilTags from the `DICT_APRILTAG_25h9` dictionary: ID 1 for the base reference and ID 2 for XY calibration.
 
 ## Workflow (Python side)
 
@@ -14,7 +82,7 @@ The system detects objects, estimates their position and orientation, converts c
 6. Calculate robot XY coordinates, grasp height, and Wrist 3 angle.
 7. Send the target to the robot and wait for its completion signal before capturing again.
 
-## Workflow UR5e side (Local mode)
+## Workflow (UR5e side, Local mode)
 
 The actual pendant program follows this sequence:
 
@@ -36,40 +104,13 @@ Home is used during initialization. The safe point is a taught position in the a
 
 The completion signal is sent after opening the gripper at the drop point and before the final MoveJ to the safe point. This starts the next camera capture while the robot returns to the safe point. On the next iteration, `UR5e_target.script` waits if the new target is not yet ready.
 
-## Folder contents
-
-| File | Description |
-| --- | --- |
-| `launch.py` | Starts the detection pipeline and robot communication server. |
-| `calculate.py` | Handles detection, depth filtering, target selection, stability checks, and grasp estimation. |
-| `communication_UR.py` | Exchanges targets, feedback, and completion signals with the robot over XML-RPC. |
-| `camera_to_robot.py` | Contains the calibrated transformation from camera XY to robot XY. |
-| `best.pt` | Trained YOLO oriented bounding box model. |
-| `UR5e_target.script` | Requests a target, solves the joint configuration, executes `movej`, and reports the measured pose. |
-| `UR5e_send_bit.script` | Sends the completion signal that requests the next camera capture. |
-| `calibration/UR5e_random_target.script` | Generates a reachable calibration position and moves the robot there. |
-| `calibration/UR5e_send_XY.script` | Sends the measured robot XY position and waits for the PC to finish capturing. |
-| `calibration/xy_calibration.py` | Calculates the XY transformation using AprilTags and robot position feedback. |
-| `calibration/calibration.json` | Stores calibration measurements, transformation coefficients, and fitting errors. |
-| `calibration/wrist_3_calibration.py` | Displays stable object angles for checking wrist alignment without a robot connection. |
-| `calibration/depth_viewer.py` | Displays depth measurements and estimated heights for inspection. |
-
-## Requirements
-
-- Intel RealSense depth camera.
-- Universal Robots arm and a corresponding robot-side program.
-- Python with NumPy, OpenCV with `cv2.aruco` support, `pyrealsense2`, and Ultralytics.
-- AprilTags from the `DICT_APRILTAG_25h9` dictionary: ID 1 for the base reference and ID 2 for XY calibration.
-
 ## Running
 
-From the parent directory of `iteration_1`, run:
+From the repository root:
 
-```powershell
-python iteration_1/launch.py
+```bash
+python launch.py
 ```
-
-Keep the folder named `iteration_1`, as the code uses this name in its imports.
 
 Default network settings in `communication_UR.py`:
 
@@ -93,9 +134,9 @@ The XML-RPC server exposes three methods:
 
 The UR5e runs in **Local mode**. The operator starts the program from the teach pendant. Python runs on the PC, while the robot's local program combines the supplied Script nodes with the setup's MoveJ, Home, and gripper nodes.
 
-The `.script` files are included here; the complete pendant program and its taught Home/waypoint configuration are not included.
+The `.script` files in `ur5e_scripts/` are included here; the complete pendant program and its taught Home/waypoint configuration are not included.
 
-The exact node order is shown in **Workflow — UR5e side (Local mode)** above. The Script nodes handle target acquisition and completion signalling; the gripper and taught MoveJ nodes carry out the handling sequence.
+The exact node order is shown in **Workflow (UR5e side, Local mode)** above. The Script nodes handle target acquisition and completion signalling; the gripper and taught MoveJ nodes carry out the handling sequence.
 
 `UR5e_target.script` polls `recv_target()` until a target is available. It uses the active TCP and inverse kinematics to find a joint configuration matching the requested XYZ and absolute Wrist 3 angle, with TCP +Z aligned with base +Z at the endpoint. It then executes `movej(gc_q, a=0.4, v=0.4, r=0)`, checks the measured endpoint, and reports feedback to the PC. The target script therefore already contains the move to the detected target; the pendant's other MoveJ and Home nodes handle the rest of the sequence.
 
@@ -107,12 +148,12 @@ Start `launch.py` on the PC before starting the local robot program. The scripts
 
 ## Calibration tools
 
-Run these from the parent directory of `iteration_1`:
+Run these from the repository root:
 
-```powershell
-python iteration_1/calibration/xy_calibration.py
-python iteration_1/calibration/wrist_3_calibration.py
-python iteration_1/calibration/depth_viewer.py
+```bash
+python calibration/xy_calibration.py
+python calibration/wrist_3_calibration.py
+python calibration/depth_viewer.py
 ```
 
 ### XY calibration
@@ -121,7 +162,7 @@ XY calibration pairs camera measurements with actual robot TCP positions. It fit
 
 1. Keep AprilTag ID 1 fixed as the base reference. Arrange ID 2 so its measured XY corresponds to the robot TCP position being reported. Both tags must be visible with valid depth during capture.
 2. Stop `launch.py` before starting calibration: both programs use the camera and port `50000`.
-3. Run `python iteration_1/calibration/xy_calibration.py` on the PC.
+3. Run `python calibration/xy_calibration.py` on the PC.
 4. In the UR5e's local calibration program, repeat these Script nodes in order:
 
    ```text
@@ -134,7 +175,7 @@ XY calibration pairs camera measurements with actual robot TCP positions. It fit
 6. Let the PC collect 20 accepted positions. For each position, it waits 0.2 seconds before sampling, requires 30 consecutive valid samples with no more than 6 mm spread per XY axis, and records their median. A capture that times out after 5 seconds is skipped, and the robot is released to try another position.
 7. After 20 accepted positions, the PC saves the calibration and returns `False` to the waiting robot script, which halts the calibration program.
 
-The random-target script currently samples base-frame X from -690 to -240 mm and Y from -640 to 640 mm, at Z = 350 mm. These are setup-specific calibration bounds defined in `UR5e_random_target.script`.
+The random-target script currently samples base-frame X from -690 to -240 mm and Y from -640 to 640 mm, at Z = 350 mm. These are setup-specific calibration bounds defined in `calibration/UR5e_random_target.script`.
 
 Camera coordinates are calculated from the difference between the ID 1 and ID 2 positions, with camera X taken from the Y difference and camera Y from the X difference. The fitted mapping is:
 
@@ -148,7 +189,7 @@ The script writes these files inside `calibration/`:
 - `camera_to_robot.py`: the generated transformation function.
 - `calibration.json`: paired measurements, coefficients, individual fitting errors, RMS error, and maximum error, in millimetres.
 
-**Apply the new calibration:** copy the generated `calibration/camera_to_robot.py` to `iteration_1/camera_to_robot.py`, then restart the launcher. The launcher currently reads the root-level copy. Exiting before all 20 positions are collected does not save a new fit.
+**Apply the new calibration:** copy the generated `calibration/camera_to_robot.py` to `camera_to_robot.py` in the repository root, then restart the launcher. The launcher reads the root-level copy. Exiting before all 20 positions are collected does not save a new fit.
 
 Repeat XY calibration when the camera, base reference, or robot-to-camera arrangement changes. Check grasp height and wrist alignment separately using the tools below.
 
@@ -175,5 +216,3 @@ Settings are defined at the top of `calculate.py`.
 | Grasp height | 35% of estimated object height, with a 10 mm minimum |
 
 Calibration values and reference depth are specific to the current camera and robot arrangement.
-
-
