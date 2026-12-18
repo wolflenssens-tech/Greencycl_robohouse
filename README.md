@@ -1,5 +1,23 @@
 # Greencycl RoboHouse
 
+A robot arm that picks up bluewrap, the polypropylene wrapping used in hospitals. Greencycl recycles it and loads its machine by hand. I built this proof of concept during my internship at RoboHouse.
+
+<p align="center">
+  <img src="docs/images/greencycl-robot.jpg" alt="A UR5e robot arm grasps a green sheet of bluewrap from the floor, next to a table with two crates" width="100%">
+  <br>
+  <sub>The test setup at RoboHouse.</sub>
+</p>
+
+## How it works
+
+I trained the vision model on 143 photos that I labelled myself. It looks for a fold the gripper can hold.
+
+<img src="docs/images/greencycl-steps.jpg" alt="Four steps: a RealSense camera looks, YOLO detects a fold, the software finds position, height and angle, and a UR5e picks up the bluewrap" width="100%">
+
+In its best minute, the robot picked up 8 bluewraps on its own.
+
+## Technical overview
+
 Object detection and grasp-target generation for a Universal Robots UR5e arm using an Intel RealSense depth camera and a trained YOLO model.
 
 The system detects objects, estimates their position and orientation, converts camera measurements into robot coordinates, and sends one target at a time to the robot over XML-RPC.
